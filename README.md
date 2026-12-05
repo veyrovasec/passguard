@@ -1,63 +1,72 @@
+
 # PassGuard
 
-A Python command-line password strength checker.
+PassGuard is a Python command-line password strength checker.
+
+It evaluates password length, character variety, estimated entropy, and
+predictable patterns to provide a more informative strength assessment.
 
 ## Features
 
-- Checks password length.
-- Detects lowercase and uppercase letters.
-- Detects digits and symbols.
-- Calculates a strength score.
-- Classifies passwords as Weak, Medium, or Strong.
-- Provides suggestions for missing rules.
-- Hides password input using Python's getpass module.
+- Checks password length and character variety.
+- Estimates theoretical entropy in bits.
+- Detects common dictionary words using `common.txt`.
+- Detects keyboard sequences.
+- Detects three or more consecutive repeated characters.
+- Detects year patterns such as 2024.
+- Reduces the final score when predictable patterns are found.
+- Provides suggestions for improving password choices.
+- Uses `getpass` to hide password input.
 
 ## Scoring
 
-The maximum score is 6.
+The original Week 1 score is calculated from length and character variety,
+with a maximum of 6 points.
 
-- Length below 8 characters: 0 points
-- Length of 8–11 characters: 1 point
-- Length of 12 or more characters: 2 points
-- Lowercase letter: 1 point
-- Uppercase letter: 1 point
-- Digit: 1 point
-- Symbol: 1 point
+Week 2 adds a one-point penalty for each detected pattern category.
+The final score cannot fall below zero.
 
-### Strength levels
+Strength categories:
 
 - 0–2: Weak
 - 3–4: Medium
 - 5–6: Strong
 
-This is an educational scoring system, not a guarantee of password security.
+## Entropy estimate
+
+PassGuard estimates entropy using:
+
+`entropy = length × log2(pool_size)`
+
+The character pool is estimated from the character types present:
+lowercase letters, uppercase letters, digits, and symbols.
+
+This is a theoretical estimate that assumes characters are selected
+randomly and independently. Human-created passwords may be much more
+predictable than this estimate suggests.
 
 ## Requirements
 
-- Python 3.14 or compatible Python 3 version.
-- No external Python packages required.
+- Python 3
+- pytest (for running tests)
 
-## How to run
+## Run
 
-Clone the repository:
+```bash
+python passguard.py
+```
 
-    git clone https://github.com/veyrovasec/passguard.git
+## Run tests
 
-Enter the project directory:
+```bash
+python -m pytest -q
+```
 
-    cd passguard
+## Limitations
 
-Run the program:
+PassGuard uses simple local rules and a small common-word list.
+It is an educational project, not a guarantee of password security.
+It does not connect to external services or verify passwords against
+real-world breach databases.
 
-    python passguard.py
-
-## Ethical and Legal Use
-
-Scanning or attacking systems you do not own or
-have written permission to test is illegal.
-
-PassGuard runs locally on your own machine.
-Use only invented sample passwords during development
-and demonstrations.
-
-Never enter real passwords into demonstration software.
+Only test passwords that you own or have permission to assess.
