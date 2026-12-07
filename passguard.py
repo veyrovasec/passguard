@@ -1,8 +1,15 @@
 import getpass
+import hashlib
 import math
 import re
 import string
 from pathlib import Path
+
+import requests
+
+
+HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/"
+HIBP_TIMEOUT = 10
 
 
 def check_length(pw):
@@ -134,6 +141,46 @@ def find_patterns(pw):
     return patterns
 
 
+def check_breach(pw):
+    password_hash = hashlib.sha1(
+        pw.encode("utf-8"),
+        usedforsecurity=False,
+    ).hexdigest().upper()
+
+    prefix = password_hash[:5]
+    suffix = password_hash[5:]
+
+    try:
+        response = requests.get(
+            HIBP_RANGE_URL + prefix,
+            headers={
+                "Add-Padding": "true",
+                "User-Agent": "PassGuard/1.0",
+            },
+            timeout=HIBP_TIMEOUT,
+        )
+        response.raise_for_status()
+
+    except requests.RequestException:
+        return None
+
+    for line in response.text.splitlines():
+        parts = line.strip().split(":")
+
+        if len(parts) != 2:
+            continue
+
+        returned_suffix, count_text = parts
+
+        if returned_suffix.upper() == suffix:
+            try:
+                return int(count_text)
+            except ValueError:
+                return None
+
+    return 0
+
+
 # Each detected pattern category deducts one point.
 def calculate_score(pw):
     base_score = calculate_base_score(pw)
@@ -194,10 +241,19 @@ def main():
     entropy = estimate_entropy(pw)
     patterns = find_patterns(pw)
     tips = get_tips(pw)
+    breach_count = check_breach(pw)
 
     print(f"\nScore: {score}/6")
     print(f"Strength: {strength}")
     print(f"Estimated entropy: {entropy:.2f} bits")
+
+    print("\nBreach check:")
+    if breach_count is None:
+        print("Unavailable: could not connect to the breach-check service.")
+    elif breach_count > 0:
+        print(f"Found in known breaches: {breach_count:,} occurrences.")
+    else:
+        print("No match found in the Pwned Passwords data.")
 
     if patterns:
         print("\nPredictable patterns detected:")
