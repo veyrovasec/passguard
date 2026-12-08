@@ -1,21 +1,23 @@
 # PassGuard
 
-PassGuard is a Python command-line password assessment tool.
+PassGuard is a Python password assessment and secure passphrase generation project.
 
 It evaluates password length, character variety, estimated entropy, predictable patterns, and whether a password appears in the Have I Been Pwned (HIBP) Pwned Passwords database.
+
+PassGuard also includes a Streamlit web interface and a passphrase generator using Python's cryptographically secure `secrets` module.
 
 ## Features
 
 ### Password assessment
 - Checks password length and character variety.
-- Estimates theoretical entropy in bits.
+- Estimates theoretical character entropy in bits.
 - Detects common dictionary words using `common.txt`.
 - Detects keyboard sequences.
 - Detects three or more consecutive repeated characters.
 - Detects year patterns.
 - Applies penalties for predictable patterns.
 - Provides improvement suggestions.
-- Hides password input using `getpass`.
+- Hides password input in the command-line interface.
 
 ### Breach checking
 - Uses the HIBP Pwned Passwords range API.
@@ -24,58 +26,125 @@ It evaluates password length, character variety, estimated entropy, predictable 
 - Compares the remaining hash suffix locally.
 - Uses response padding and request timeouts.
 - Handles network and HTTP errors.
+- Reports unavailable results separately from passwords not found.
 
 The full password and full hash are never sent to HIBP.
 
+### Secure passphrase generation
+- Generates passphrases using `secrets.choice`.
+- Uses the EFF large wordlist containing 7,776 unique words.
+- Supports configurable passphrase lengths from 4 to 10 words.
+- Supports configurable word separators.
+- Estimates word-selection entropy.
+- Assesses generated phrases using the existing PassGuard checks.
+- Runs generated phrases through the HIBP breach check.
+
+The wordlist is stored in `eff_large_wordlist.txt` alongside the Python files.
+
+Wordlist source:
+https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt
+
+### Streamlit web interface
+- Provides a password assessment page.
+- Provides a passphrase generator.
+- Displays strength, entropy, breach results, and predictable patterns.
+- Explains how PassGuard handles password data.
+- Uses a password-type input for entered passwords.
+
 ## Scoring
 
-The Week 1 score uses password length and character variety, with a maximum of 6 points.
+The character-variety score has a maximum of 6 points.
 
-Week 2 adds a one-point penalty for each detected pattern category. The final score cannot fall below zero.
+Week 1 introduced a score based on password length and character variety.
+
+Week 2 added penalties for predictable pattern categories. The final score cannot fall below zero.
 
 Strength categories:
 - 0–2: Weak
 - 3–4: Medium
 - 5–6: Strong
 
-The breach result is displayed separately from the strength score.
+The character-variety score is a heuristic. It is not the same as passphrase word-selection entropy.
 
-## Entropy estimate
+## Entropy estimates
 
-PassGuard estimates entropy using:
+### Character entropy
+
+PassGuard estimates theoretical character entropy using:
 
 `entropy = length × log2(pool_size)`
 
-This is a theoretical estimate that assumes randomly and independently selected characters. Human-created passwords may be more predictable than the estimate suggests.
+This assumes randomly and independently selected characters. Human-created passwords may be more predictable than the estimate suggests.
+
+### Passphrase entropy
+
+For generated passphrases, PassGuard uses:
+
+`entropy = word_count × log2(wordlist_size)`
+
+The EFF wordlist contains 7,776 unique entries.
+
+For example:
+- 4 words: approximately 51.70 bits.
+- 6 words: approximately 77.55 bits.
+
+This estimate assumes that each word is selected independently and uniformly from the complete wordlist.
+
+The separator does not add entropy.
 
 ## Privacy and SHA-1
 
-SHA-1 is used only for compatibility with the HIBP range API. The password is hashed locally, and only its first five hexadecimal hash characters are sent to HIBP.
+PassGuard does not intentionally write entered passwords or generated passphrases to files or application logs.
 
-SHA-1 is not used for password storage.
+Values are processed temporarily in application memory. The Streamlit form clears the entered password after submission.
+
+For breach checking:
+1. The password is hashed locally using SHA-1.
+2. Only the first five hexadecimal hash characters are sent to HIBP.
+3. The remaining hash suffix is compared locally.
+
+SHA-1 is used only for compatibility with the HIBP range API. It is not used for password storage.
+
+When running PassGuard locally, processing takes place on the local machine. When hosted remotely, the server running the application receives submitted values for processing.
+
+Do not enter real account passwords into demonstrations or untrusted deployments.
 
 ## Requirements
 
 - Python 3
-- Dependencies in `requirements.txt`
+- Dependencies listed in `requirements.txt`
+- `eff_large_wordlist.txt` in the project directory
+- Internet connection for live breach checking
 
-Install dependencies with `python -m pip install -r requirements.txt`.
+Install dependencies:
 
-## Run
+`python -m pip install -r requirements.txt`
 
-Run the application with `python passguard.py`.
+## Run the command-line application
 
-An internet connection is required for the live breach check. If the service is unavailable, PassGuard reports an unavailable result rather than claiming the password was not found.
+`python passguard.py`
+
+## Run the web application
+
+`streamlit run app.py`
+
+Open the local address shown in the terminal, usually:
+
+`http://localhost:8501`
 
 ## Run tests
 
-Run `python -m pytest -q`.
+`python -m pytest -q`
 
-The tests use mocked API responses and do not require internet access.
+The tests include mocked API responses, so they do not require an internet connection.
 
 ## Limitations
 
-PassGuard uses simple local rules and a small common-word list. A password not found in the HIBP database is not necessarily safe.
+PassGuard uses simple local rules and a small common-word list. Its character-variety score is a heuristic, not a complete measure of password security.
+
+A password or passphrase not found in the HIBP database is not necessarily safe.
+
+Entropy figures are theoretical estimates based on their stated assumptions.
 
 This is an educational project, not a guarantee of password security.
 
